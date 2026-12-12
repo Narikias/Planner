@@ -125,6 +125,10 @@ td.move{width:27px;text-align:center;padding:2px 0}
     <div class="stat"><strong id="avgScore">—</strong><span>Average daily score</span></div>
   </section>
   <section class="card month-card"><h3>MONTHLY COMPLETION</h3><div class="progress-line"><span id="monthProgress"></span></div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:7px"><span>Completed tasks</span><span id="progressLabel">0%</span></div></section>
+  <section class="card month-card"><h3>UPLOAD MONTHLY SHEET</h3>
+    <div class="tools-note">Excel (.xlsx) or CSV with columns: <b>Date, Time, Task, Done</b> (Done is optional: yes/no). Each task is placed on its day at its time. Existing tasks are never deleted.</div>
+    <div class="tools-row"><button class="small-btn" id="upBtn">⬆ Upload Excel / CSV</button><button class="small-btn" id="tplBtn">Template</button><input type="file" id="upFile" accept=".csv,.xlsx,.xls,text/csv" hidden></div>
+    <div class="tools-note" id="upNote"></div></section>
   <section class="card month-card"><h3>DAILY ACTIVITY & REFLECTIONS</h3><div class="month-days" id="monthDays"></div></section>
 </main>
 </div>
@@ -190,7 +194,7 @@ function renderSchedule(){
  const body=$('scheduleBody');body.innerHTML='';
  state.blocks.forEach((b,i)=>{
   const tr=document.createElement('tr');tr.className='task-row'+(b.done?' done':'')+(b.carried?' carried':'');tr.dataset.index=i;
-  const time=document.createElement('td');time.className='time';if(b.custom||b.time==='Custom time'){const ti=document.createElement('input');ti.className='time-in';ti.placeholder='e.g. 9:30 AM';ti.value=b.time==='Custom time'?'':b.time;ti.setAttribute('aria-label','Set time');ti.addEventListener('input',()=>{b.time=ti.value.trim()||'Custom time';b.custom=true;save()});time.appendChild(ti)}else time.textContent=b.time||'Set time';
+  const time=document.createElement('td');time.className='time';if(b.custom||b.time==='Custom time'){const ti=document.createElement('input');ti.className='time-in';ti.placeholder='e.g. 9:30 AM';ti.value=b.time==='Custom time'?'':b.time;ti.setAttribute('aria-label','Set time');ti.addEventListener('input',()=>{b.time=ti.value.trim()||'Custom time';b.custom=true;save()});time.appendChild(ti)}else{const pp=String(b.time||'Set time').split(/\s*[–-]\s*/);const a=document.createElement('span');a.className='t1';a.textContent=pp[0];time.appendChild(a);if(pp[1]){const z=document.createElement('span');z.className='t2';z.textContent='– '+pp[1];time.appendChild(z)}}
   const plan=document.createElement('td');plan.className='plan-cell';
   const input=document.createElement('input');input.placeholder='Add a task...';input.value=b.plan||'';input.setAttribute('aria-label','Task for '+(b.time||'time block'));
   input.addEventListener('input',()=>{b.plan=input.value;b.carried=false;save()});plan.appendChild(input);
@@ -237,8 +241,9 @@ function renderDailyReview(){
   const add=(container,arr,placeholder)=>{
    const row=document.createElement('div');row.className='review-row';
    const label=document.createElement('span');label.textContent=state.big[i]||['Priority 1','Priority 2','Priority 3'][i];
-   const input=document.createElement('input');input.value=arr[i]||'';input.placeholder=placeholder;
-   input.addEventListener('input',()=>{arr[i]=input.value;save()});
+   const input=document.createElement('select');const opts=['','30 mins','1 hr','1.5 hr','2 hr'];if(arr[i]&&!opts.includes(arr[i]))opts.push(arr[i]);
+   opts.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||placeholder;input.appendChild(o)});input.value=arr[i]||'';
+   input.addEventListener('change',()=>{arr[i]=input.value;save()});
    row.append(label,input);container.appendChild(row);
   };
   add(p,state.planned||(state.planned=['','','']),'Planned');
@@ -498,6 +503,72 @@ input.time-in{width:100%;min-width:0;padding:6px 3px !important;font-size:11px;b
  document.addEventListener('visibilitychange',()=>{document.hidden?flushMirror():tick()});
  window.addEventListener('focus',tick);window.addEventListener('pageshow',tick);window.addEventListener('pagehide',flushMirror);
  setInterval(tick,20000);dueCheck();
+})();
+</script>
+
+<style id="addons2">
+table td.time,table th:first-child{width:88px !important;min-width:88px !important;white-space:normal !important;padding-left:8px !important;padding-right:4px !important}
+td.time{font-size:11.5px !important;letter-spacing:0 !important;line-height:1.25}
+td.time .t1,td.time .t2{display:block;white-space:nowrap}td.time .t2{color:#8a979c;font-weight:600}
+td.plan-cell input{min-height:40px;font-size:14px !important;padding:8px !important}
+.review-row{grid-template-columns:minmax(0,1fr) 84px !important}
+.review-row select{width:100%;min-width:0;border:1px solid #e6e2dc;border-radius:6px;padding:7px 2px;font-size:12px;background:#fffefa;color:#45535c}
+</style>
+<script>
+(function(){
+ const $=id=>document.getElementById(id),P=n=>String(n).padStart(2,'0');
+ function startOf(t){const m=/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(t||'');if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;return h*60+(+m[2]||0)}
+ function parseTime(x){x=String(x||'').trim();if(!x)return null;const m=/(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(AM|PM)?/i.exec(x);if(!m)return null;let h=+m[1],mi=+(m[2]||0);
+  if(m[3]){h=h%12;if(/pm/i.test(m[3]))h+=12}if(h>23||mi>59)return null;return h*60+mi}
+ function parseDate(x){x=String(x||'').trim();let m;
+  if((m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(x)))return m[1]+'-'+P(m[2])+'-'+P(m[3]);
+  if((m=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/.exec(x))){let d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(mo>12&&d<=12)[d,mo]=[mo,d];return y+'-'+P(mo)+'-'+P(d)}
+  const d=new Date(x+' 12:00');return isNaN(d)?null:dateKey(d)}
+ function label(min){const h=Math.floor(min/60),m=min%60;return P(h%12||12)+':'+P(m)+' '+(h<12?'AM':'PM')}
+ function csv(t){t=t.replace(/^\uFEFF/,'');const l=t.split('\n')[0],dl=l.includes(',')?',':l.includes('\t')?'\t':';';const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+   else if(ch=='"')q=true;else if(ch==dl){r.push(c);c=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=ch}
+  r.push(c);rows.push(r);return rows}
+ function loadX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+ function apply(rows){
+  if(!rows.length)return{n:0,d:0,skip:0};
+  const h=rows[0].map(c=>String(c||'').toLowerCase());let di=h.findIndex(c=>/date/.test(c)),start=1,ti,ki,si;
+  if(di<0){di=0;ti=1;ki=2;si=3;start=0}else{ti=h.findIndex(c=>/time|slot/.test(c));ki=h.findIndex(c=>/task|plan|activity|work|todo/.test(c));si=h.findIndex(c=>/done|status|complete/.test(c));if(ki<0)ki=ti===2?3:2}
+  const days={};let n=0,skip=0;
+  rows.slice(start).forEach(r=>{
+   const date=parseDate(r[di]),task=String(r[ki]||'').trim();if(!date||!task){if(r.some(c=>String(c||'').trim()))skip++;return}
+   const done=si>=0&&/^(y|yes|true|1|done|✓|✔|x|complete|completed)$/i.test(String(r[si]||'').trim());
+   const day=days[date]||(days[date]=readDay(date)||fresh());
+   if(!Array.isArray(day.blocks))day.blocks=defaultBlocks();
+   const tm=ti>=0?parseTime(r[ti]):null,t=norm(task);
+   if(day.blocks.some(b=>norm(b.plan)===t&&(tm===null||startOf(b.time)===tm))){day.blocks.forEach(b=>{if(norm(b.plan)===t&&done)b.done=true});return}
+   let slot=tm===null?day.blocks.find(b=>!(b.plan||'').trim()):day.blocks.find(b=>startOf(b.time)===tm&&!(b.plan||'').trim());
+   if(!slot){slot={time:tm===null?'Custom time':label(tm),plan:'',done:false,carried:false,custom:tm===null||tm%60!==0||tm<360||undefined};
+    const ix=tm===null?-1:day.blocks.findIndex(b=>{const x=startOf(b.time);return x!==null&&x>tm});ix<0?day.blocks.push(slot):day.blocks.splice(ix,0,slot)}
+   slot.plan=task;slot.done=done;slot.carried=false;n++;
+  });
+  Object.keys(days).forEach(d=>writeDay(d,days[d]));
+  return{n,d:Object.keys(days).length,skip};
+ }
+ $('upBtn').addEventListener('click',()=>$('upFile').click());
+ $('upFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const note=m=>$('upNote').textContent=m;note('Reading '+f.name+'…');
+  try{
+   let rows=[];
+   if(/\.(xlsx|xls)$/i.test(f.name)){
+    try{await loadX()}catch(x){note('Excel reader could not load (needs internet once). Save the sheet as CSV and upload that instead.');return}
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    wb.SheetNames.forEach(nm=>{rows=rows.concat(XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,dateNF:'yyyy-mm-dd',defval:''}))});
+   }else rows=csv(await f.text());
+   const r=apply(rows);mirrorAll();loadDay(activeDate);renderMonth();
+   note(r.n?('Added '+r.n+' task(s) across '+r.d+' day(s).'+(r.skip?' Skipped '+r.skip+' row(s) without a valid date/task.':'')):'No tasks found. Check the columns: Date, Time, Task, Done.');
+  }catch(x){note('Could not read that file. Try saving it as CSV.')}
+ });
+ $('tplBtn').addEventListener('click',async()=>{
+  const t=dateKey(new Date()),txt='Date,Time,Task,Done\n'+t+',6:00 AM,Morning walk,no\n'+t+',9:00 AM,Client call,no\n'+t+',9:30 AM,Send invoice,yes\n',name='day-planner-template.csv';
+  try{const f=new File([txt],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(txt);$('upNote').textContent='Template copied. Paste into Notes/Excel and save as CSV.'}catch(e){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;a.click()}
+ });
 })();
 </script>
 
