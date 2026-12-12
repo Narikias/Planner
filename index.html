@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Day Planner">
-<title>Daily Planner</title>
+<title>Day Planner</title>
 <style>
 :root{--teal:#008080;--teal-dark:#006d6d;--coral:#e66d7b;--orange:#e99a48;--sage:#568b69;--ink:#333;--muted:#68716f;--line:#e2e8e6;--bg:#f4f7f6;--white:#fff;--soft:#e0f2f1}
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:0 0 calc(80px + env(safe-area-inset-bottom))}
@@ -106,6 +106,14 @@ td.move{width:27px;text-align:center;padding:2px 0}
       <div class="review-col reflection"><h3>TODAY'S REFLECTION</h3><textarea id="reflection" placeholder="What went well? What can improve tomorrow?"></textarea><div class="stars"><b>TODAY'S SCORE</b><button class="star" data-star="1">★</button><button class="star" data-star="2">★</button><button class="star" data-star="3">★</button><button class="star" data-star="4">★</button><button class="star" data-star="5">★</button></div></div>
     </div>
   </section>
+
+  <section class="card" id="toolsCard">
+    <h2 class="review-title">REMINDERS &amp; BACKUP</h2>
+    <div class="tools-row"><button class="small-btn" id="remBtn">🔔 Turn on reminders</button><select id="leadSel" aria-label="Remind"><option value="0">At start time</option><option value="5">5 min before</option><option value="10">10 min before</option><option value="15">15 min before</option></select></div>
+    <div class="tools-note" id="remNote"></div>
+    <div class="tools-row"><button class="small-btn" id="exportBtn">⬇ Backup</button><button class="small-btn" id="importBtn">⬆ Restore</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+    <div class="tools-note" id="bkNote">Saved on this phone and mirrored to a second on-device store.</div>
+  </section>
 </main>
 
 <main id="monthPage" class="page">
@@ -140,24 +148,30 @@ function defaultBlocks(){
  return arr;
 }
 function fresh(){return {brain:'',big:['','',''],blocks:defaultBlocks(),planned:['','',''],actual:['','',''],reflection:'',score:0}}
-function readDay(date){try{return JSON.parse(localStorage.getItem(storageKey(date)))}catch(e){return null}}
-function writeDay(date,data){localStorage.setItem(storageKey(date),JSON.stringify(data))}
+function readDay(date){const k=storageKey(date);let raw=null;try{raw=localStorage.getItem(k);return raw?JSON.parse(raw):null}catch(e){try{if(raw)localStorage.setItem('dp_corrupt_'+k,raw)}catch(_){}return null}}
+function writeDay(date,data){try{localStorage.setItem(storageKey(date),JSON.stringify(data));mirror(storageKey(date));return true}catch(e){$('saveNote').textContent='⚠ Not saved (storage full)';return false}}
+const norm=s=>(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+function carryOver(date,day){
+ let prev=null,pd=date;
+ for(let i=0;i<7&&!prev;i++){pd=shiftDate(pd,-1);prev=readDay(pd)}
+ if(!prev||!Array.isArray(prev.blocks))return false;
+ const log=day.carriedLog||(day.carriedLog=[]);let changed=false;
+ prev.blocks.forEach(pb=>{
+  const t=norm(pb.plan);if(!t||pb.done)return;
+  if(log.includes(t)||day.blocks.some(b=>norm(b.plan)===t))return;
+  let sl=day.blocks.find(b=>b.time===pb.time&&!(b.plan||'').trim());
+  if(!sl){sl={time:pb.time,plan:'',done:false,carried:false};if(pb.custom)sl.custom=true;day.blocks.push(sl)}
+  sl.plan=pb.plan;sl.carried=true;log.push(t);changed=true;
+ });
+ return changed;
+}
 function loadDay(date){
  activeDate=date;
- let found=readDay(date);
- if(!found){
-  found=fresh();
-  const previous=readDay(shiftDate(date,-1));
-  if(previous&&previous.blocks){
-   previous.blocks.forEach((b,i)=>{
-    if(!b.done&&b.plan&&found.blocks[i]){
-     found.blocks[i].plan=b.plan;
-     found.blocks[i].carried=true;
-    }
-   });
-  }
-  writeDay(date,found);
- }
+ let found=readDay(date),isNew=!found;
+ if(isNew)found=fresh();
+ if(!Array.isArray(found.blocks))found.blocks=defaultBlocks();
+ if(!found.big)found.big=['','',''];
+ if(isNew||date>=dateKey(new Date())){if(carryOver(date,found)||isNew)writeDay(date,found)}
  state=found;
  $('brain').value=state.brain||'';
  ['big1','big2','big3'].forEach((id,i)=>$(id).value=(state.big||[])[i]||'');
@@ -170,14 +184,13 @@ function save(){
  state.brain=$('brain').value;
  state.big=['big1','big2','big3'].map(id=>$(id).value);
  state.reflection=$('reflection').value;
- writeDay(activeDate,state);
- $('saveNote').textContent='✓ Saved';
+ if(writeDay(activeDate,state))$('saveNote').textContent='✓ Saved';
 }
 function renderSchedule(){
  const body=$('scheduleBody');body.innerHTML='';
  state.blocks.forEach((b,i)=>{
   const tr=document.createElement('tr');tr.className='task-row'+(b.done?' done':'')+(b.carried?' carried':'');tr.dataset.index=i;
-  const time=document.createElement('td');time.className='time';time.textContent=b.time||'Set time';
+  const time=document.createElement('td');time.className='time';if(b.custom||b.time==='Custom time'){const ti=document.createElement('input');ti.className='time-in';ti.placeholder='e.g. 9:30 AM';ti.value=b.time==='Custom time'?'':b.time;ti.setAttribute('aria-label','Set time');ti.addEventListener('input',()=>{b.time=ti.value.trim()||'Custom time';b.custom=true;save()});time.appendChild(ti)}else time.textContent=b.time||'Set time';
   const plan=document.createElement('td');plan.className='plan-cell';
   const input=document.createElement('input');input.placeholder='Add a task...';input.value=b.plan||'';input.setAttribute('aria-label','Task for '+(b.time||'time block'));
   input.addEventListener('input',()=>{b.plan=input.value;b.carried=false;save()});plan.appendChild(input);
@@ -188,6 +201,7 @@ function renderSchedule(){
   move.appendChild(handle);tr.append(time,plan,status,move);body.appendChild(tr);
   enableTouchDrag(handle,tr);
  });
+ if(window.dueCheck)dueCheck();
 }
 function enableTouchDrag(handle,row){
  let startY=0,dragging=false,target=null;
@@ -269,20 +283,36 @@ function renderMonth(){
  });
 }
 $('planDate').value=dateKey(new Date());$('monthPicker').value=dateKey(new Date()).slice(0,7);
-$('planDate').addEventListener('change',()=>loadDay($('planDate').value));
+$('planDate').addEventListener('change',()=>{const v=$('planDate').value;v?loadDay(v):$('planDate').value=activeDate});
 $('todayBtn').addEventListener('click',()=>loadDay(dateKey(new Date())));
 $('todayTab').addEventListener('click',()=>showTab('today'));
 $('monthTab').addEventListener('click',()=>showTab('month'));
 $('monthPicker').addEventListener('change',renderMonth);
 $('addBlock').addEventListener('click',()=>{
- const last=state.blocks[state.blocks.length-1];state.blocks.push({time:'Custom time',plan:'',done:false,carried:false});renderSchedule();save();
+ const last=state.blocks[state.blocks.length-1];state.blocks.push({time:'Custom time',custom:true,plan:'',done:false,carried:false});renderSchedule();save();
 });
 ['brain','big1','big2','big3','reflection'].forEach(id=>$(id).addEventListener('input',()=>{
  if(id.startsWith('big')){state.big=['big1','big2','big3'].map(x=>$(x).value);renderDailyReview()}
  save();
 }));
 document.querySelectorAll('.star').forEach(s=>s.addEventListener('click',()=>{setScore(+s.dataset.star);save()}));
-loadDay(dateKey(new Date()));
+const dbP=new Promise(res=>{try{const r=indexedDB.open('day_planner_backup',1);r.onupgradeneeded=()=>r.result.createObjectStore('days');r.onsuccess=()=>res(r.result);r.onerror=r.onblocked=()=>res(null)}catch(e){res(null)}});
+function idbDo(mode,fn){return dbP.then(db=>db?new Promise(res=>{try{const tx=db.transaction('days',mode),out=fn(tx.objectStore('days'));tx.oncomplete=()=>res(typeof out==='function'?out():true);tx.onerror=tx.onabort=()=>res(null)}catch(e){res(null)}}):null)}
+let pend={},mt=null;
+function mirror(k){pend[k]=1;clearTimeout(mt);mt=setTimeout(flushMirror,700)}
+function flushMirror(){const ks=Object.keys(pend);pend={};if(!ks.length)return;idbDo('readwrite',st=>{ks.forEach(k=>{const v=localStorage.getItem(k);if(v)st.put(v,k)})})}
+function mirrorAll(){for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(STORE+'_'))pend[k]=1}flushMirror()}
+function parseJ(x){try{return JSON.parse(x)}catch(e){return null}}
+function hasContent(d){return !!d&&!!(d.brain||d.reflection||d.score||(d.big||[]).some(Boolean)||(d.planned||[]).some(Boolean)||(d.actual||[]).some(Boolean)||(d.blocks||[]).some(b=>(b.plan||'').trim()))}
+function dpBoot(){
+ const job=idbDo('readonly',st=>{const k=st.getAllKeys(),v=st.getAll();return()=>[k.result,v.result]}).then(r=>{
+  if(!Array.isArray(r))return;
+  r[0].forEach((k,i)=>{if(!String(k).startsWith(STORE+'_'))return;const cur=localStorage.getItem(k);
+   if(cur===null||(!hasContent(parseJ(cur))&&hasContent(parseJ(r[1][i]))))try{localStorage.setItem(k,r[1][i])}catch(e){}});
+ }).catch(()=>{});
+ return Promise.race([job,new Promise(r=>setTimeout(r,2500))]).then(()=>{try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}mirrorAll()});
+}
+dpBoot().then(()=>loadDay(dateKey(new Date())));
 </script>
 
 <script>
@@ -397,6 +427,79 @@ td.status input[type="checkbox"]{
   }
 }
 </style>
+
+<style id="addons">
+tbody tr.task-row.done{background:#edf7ef !important}
+tbody tr.task-row.due{background:#fff3df !important;box-shadow:inset 3px 0 0 #e99a48}
+tbody tr.task-row.drop-target{background:#fff9f0 !important}
+.star{background:none !important;color:#d5d8de !important}.star.active{color:#e66d7b !important}
+.drag-handle{background:transparent !important;color:#71827c !important}
+.nav-btn{background:transparent !important}.nav-btn.active{background:#eef5f2 !important}
+input.time-in{width:100%;min-width:0;padding:6px 3px !important;font-size:11px;border:1px solid #e6e2dc;border-radius:6px}
+.tools-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.tools-row select{border:1px solid #e6e2dc;border-radius:6px;padding:8px;font-size:13px;background:#fffefa;color:#45535c}
+.tools-note{font-size:11px;color:var(--muted);line-height:1.4}
+.dp-toast{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:10001;background:#fff;border-left:4px solid #e99a48;padding:12px;border-radius:8px;box-shadow:0 4px 16px #0003;font-size:14px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+</style>
+<script>
+(function(){
+ const SET='day_planner_settings',NOTI='day_planner_notified';
+ const cfg=()=>parseJ(localStorage.getItem(SET))||{};
+ const setCfg=o=>{try{localStorage.setItem(SET,JSON.stringify(Object.assign(cfg(),o)))}catch(e){}};
+ const T=/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/gi;
+ function mins(t){const r=[];let m;T.lastIndex=0;while((m=T.exec(t||''))){let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;r.push(h*60+(+m[2]||0))}return r}
+ function toast(msg){const d=document.createElement('div');d.className='dp-toast';const sp=document.createElement('span');sp.textContent=msg;const b=document.createElement('button');b.className='small-btn';b.textContent='OK';b.onclick=()=>d.remove();d.append(sp,b);document.body.appendChild(d);setTimeout(()=>d.remove(),60000)}
+ function sys(body,tag){try{if(!('Notification' in window)||Notification.permission!=='granted')return;const o={body,tag},sw=navigator.serviceWorker;(sw?sw.getRegistration():Promise.resolve()).then(r=>{if(r&&r.showNotification)r.showNotification('Day Planner',o);else new Notification('Day Planner',o)}).catch(()=>{})}catch(e){}}
+ window.dueCheck=function(){
+  const t=dateKey(new Date()),d=new Date(),now=d.getHours()*60+d.getMinutes(),lead=+cfg().lead||0;
+  const day=activeDate===t?state:readDay(t);if(!day||!day.blocks)return;
+  let seen=parseJ(localStorage.getItem(NOTI))||{},ch=false;
+  Object.keys(seen).forEach(k=>{if(!k.startsWith(t)){delete seen[k];ch=true}});
+  day.blocks.forEach((b,i)=>{
+   const m=mins(b.time);if(!m.length||!(b.plan||'').trim()||b.done)return;
+   const s=m[0];let e=m.length>1?m[1]:s+60;if(e<=s)e+=1440;
+   const win=now>=s-lead&&now<e;
+   if(activeDate===t){const tr=$('scheduleBody').children[i];if(tr)tr.classList.toggle('due',win)}
+   const key=t+'|'+b.time+'|'+norm(b.plan);
+   if(win&&cfg().on&&!seen[key]){seen[key]=1;ch=true;const msg='⏰ '+String(b.time).split('–')[0].trim()+' · '+b.plan;toast(msg);sys(msg,key)}
+  });
+  if(ch)try{localStorage.setItem(NOTI,JSON.stringify(seen))}catch(e){}
+ };
+ let lastToday=dateKey(new Date());
+ function tick(){const t=dateKey(new Date());if(t!==lastToday){const was=activeDate===lastToday;lastToday=t;if(was)loadDay(t)}dueCheck()}
+ function ui(extra){const on=!!cfg().on;$('remBtn').textContent=on?'🔕 Turn off reminders':'🔔 Turn on reminders';
+  $('remNote').textContent=(on?'Reminders on. ':'')+(extra||'Alerts fire while the app is open or recently used; iOS pauses web apps in the background.')}
+ $('leadSel').value=String(cfg().lead||0);ui();
+ $('leadSel').addEventListener('change',()=>{setCfg({lead:+$('leadSel').value});dueCheck()});
+ $('remBtn').addEventListener('click',async()=>{
+  if(cfg().on){setCfg({on:false});ui();return}
+  let x='';
+  if('Notification' in window){try{const p=await Notification.requestPermission();if(p!=='granted')x='Phone notifications are blocked, so reminders show inside the app only.'}catch(e){}}
+  else x='Phone notifications are not available in this setup, so reminders show inside the app only.';
+  setCfg({on:true});ui(x);dueCheck();
+ });
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ const bk=m=>$('bkNote').textContent=m;
+ function allDays(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(STORE+'_'))o[k]=localStorage.getItem(k)}return o}
+ $('exportBtn').addEventListener('click',async()=>{
+  const json=JSON.stringify({app:'day_planner',exported:new Date().toISOString(),days:allDays()}),name='day-planner-backup-'+dateKey(new Date())+'.json';
+  try{const f=new File([json],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});bk('Backup shared — save it to Files or iCloud.');return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(json);bk('Backup copied. Paste it into Notes or a file to keep it.')}catch(e){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;a.click()}
+ });
+ $('importBtn').addEventListener('click',()=>$('importFile').click());
+ $('importFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const d=parseJ(await f.text());if(!d||!d.days){bk('That file is not a Day Planner backup.');return}
+  const clash=[];let n=0;
+  Object.entries(d.days).forEach(([k,v])=>{if(!k.startsWith(STORE+'_')||!parseJ(v))return;const cur=localStorage.getItem(k);
+   if(cur===null||!hasContent(parseJ(cur))){try{localStorage.setItem(k,v);n++}catch(x){}}else clash.push([k,v])});
+  if(clash.length&&confirm(clash.length+' day(s) already have data here. OK = replace them with the backup. Cancel = keep current data.'))clash.forEach(([k,v])=>{try{localStorage.setItem(k,v);n++}catch(x){}});
+  mirrorAll();loadDay(activeDate);bk('Restored '+n+' day(s).');
+ });
+ document.addEventListener('visibilitychange',()=>{document.hidden?flushMirror():tick()});
+ window.addEventListener('focus',tick);window.addEventListener('pageshow',tick);window.addEventListener('pagehide',flushMirror);
+ setInterval(tick,20000);dueCheck();
+})();
+</script>
 
 </body>
 </html>
