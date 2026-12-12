@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#008080">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Day Planner">
+<title>Day Planner</title>
+<style>
+:root{--teal:#008080;--teal-dark:#006d6d;--coral:#e66d7b;--orange:#e99a48;--sage:#568b69;--ink:#333;--muted:#68716f;--line:#e2e8e6;--bg:#f4f7f6;--white:#fff;--soft:#e0f2f1}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:0 0 calc(80px + env(safe-area-inset-bottom))}
+button,input,textarea{font:inherit}button{touch-action:manipulation;-webkit-appearance:none;appearance:none}.app{max-width:980px;margin:auto;min-height:100vh;padding:0 12px 20px}
+header{background:var(--teal);color:#fff;margin:0 -12px 14px;padding:15px 12px 13px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 2px 5px #00000012}h1{font-size:25px;line-height:1.2;margin:0;color:#fff;font-weight:800;letter-spacing:.8px}.datebox{display:flex;align-items:center;justify-content:center;gap:8px}.datebox input{max-width:155px;border:1px solid #c9dddd;border-radius:6px;padding:8px;background:#fff;color:#333;font-size:16px}.today-btn{border:0;background:#e0f2f1;color:var(--teal);font-size:13px;font-weight:750;border-radius:6px;padding:9px 13px}
+.page{display:none}.page.active{display:block}.top-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.card{background:var(--white);border:0;border-radius:8px;padding:13px;margin-bottom:12px;box-shadow:0 1px 4px #0000000c;min-width:0}.card-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;letter-spacing:.35px;margin:0 0 9px}.pill{display:inline-block;padding:6px 9px;border-radius:5px;color:white;font-size:11px}.pill.coral{background:var(--coral)}.pill.orange{background:#c98537}
+textarea{width:100%;border:1px solid #d5dfdc;border-radius:6px;outline:0;resize:vertical;min-height:112px;line-height:1.55;color:var(--ink);background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;padding:9px}textarea:focus,input:focus{border-color:var(--teal);outline:1px solid #00808022}
+.big-list{display:grid;gap:7px}.big-row{display:flex;align-items:center;gap:7px;border:1px solid #dfe7e4;border-radius:6px;padding:7px}.num{height:23px;width:23px;display:grid;place-items:center;border-radius:50%;background:#e0f2f1;color:var(--teal);font-size:12px;font-weight:850;flex:none}.big-row input{width:100%;border:1px solid #d5dfdc;border-radius:6px;padding:8px 6px;outline:0;background:#fff;min-width:0;font-size:14px;color:var(--ink)}
+.schedule{padding:0;overflow:hidden}.schedule-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--teal);color:#fff;padding:13px 14px}.schedule-head strong{font-size:14px;letter-spacing:.4px}.schedule-head span{font-size:11px;opacity:.9}.schedule-sub{padding:9px 12px;background:#e0f2f1;color:#286c69;font-size:11px;display:flex;justify-content:space-between;gap:8px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff}th{text-align:left;font-size:10px;color:#52615d;letter-spacing:.4px;padding:10px 7px;background:#f1f6f4}th:first-child{width:105px}th:last-child{width:43px}td{border-top:1px solid #e8eeeb;padding:7px 6px;vertical-align:middle}tr.task-row{background:white}tr.task-row.done{background:#edf7ef}td.time{font-size:11px;font-weight:750;color:#52615d;white-space:nowrap}td.plan-cell input{width:100%;border:1px solid #d8e1de;border-radius:6px;padding:8px 6px;outline:0;background:#fff;font-size:14px;min-width:0;color:var(--ink)}tr.done td.plan-cell input{text-decoration:line-through;color:#89948b;background:#f7faf7}td.status{text-align:center}td.status input{width:21px;height:21px;accent-color:var(--teal);vertical-align:middle}td.move{text-align:center}.drag-handle{border:0;background:transparent;color:#71827c;font-size:21px;line-height:1;padding:4px;touch-action:none;cursor:grab}.task-row.dragging{opacity:.35}.task-row.drop-target{outline:2px dashed #c98537;outline-offset:-3px;background:#fff9f0}.task-row.carried td.time:after{content:" ↗";color:#c98537;font-size:10px}
+.schedule-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px}.small-btn{border:0;background:var(--teal);border-radius:6px;padding:9px 12px;color:#fff;font-size:12px;font-weight:750;min-height:40px}.save-note{font-size:10px;color:#39754e}
+.daily-review{margin-top:12px}.review-title{font-size:14px;font-weight:800;color:var(--teal);margin:0 0 12px}.review-grid{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:10px}.review-col h3{font-size:10px;letter-spacing:.4px;color:#68716f;margin:0 0 8px}.review-row{display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:5px;align-items:center;margin:7px 0;font-size:11px}.review-row span{overflow-wrap:anywhere}.review-row input{width:100%;min-width:0;border:1px solid #d5dfdc;border-radius:6px;padding:7px 4px;font-size:12px}.reflection textarea{min-height:90px;background:#fff;border-radius:6px;padding:8px;font-size:13px}.stars{display:flex;align-items:center;gap:2px;margin-top:6px}.stars b{font-size:10px;margin-right:5px}.star{border:0;background:none;color:#d5d8de;font-size:22px;padding:0 2px;min-height:30px}.star.active{color:var(--coral)}
+.month-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:3px 0 12px}.month-header h2{font-size:18px;color:var(--teal);margin:0}.month-header input{border:1px solid #ccc;border-radius:6px;background:white;padding:8px;font-size:16px;max-width:155px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.stat{background:white;border-radius:8px;padding:12px 9px;box-shadow:0 1px 4px #0000000c}.stat strong{display:block;color:var(--teal);font-size:21px}.stat span{display:block;color:var(--muted);font-size:10px;margin-top:3px}.month-card h3{font-size:13px;color:var(--teal);margin:0 0 10px}.progress-line{height:10px;background:#e5eeeb;border-radius:10px;overflow:hidden}.progress-line span{display:block;height:100%;background:var(--teal);border-radius:10px;width:0}.month-days{display:grid;gap:8px}.day-item{border:1px solid #e2e8e6;border-radius:6px;padding:10px;background:#fff}.day-top{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:750}.day-top small{font-weight:500;color:var(--muted)}.day-reflection{font-size:12px;color:#687386;margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere}.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}
+.bottom-nav{position:fixed;z-index:9999;left:0;right:0;bottom:0;background:#fff;display:flex;border-top:1px solid #d5dfdc;min-height:60px;height:calc(60px + env(safe-area-inset-bottom));padding:0 5px env(safe-area-inset-bottom);box-shadow:0 -2px 8px #0000000c;-webkit-transform:translateZ(0);transform:translateZ(0)}.nav-btn{appearance:none;-webkit-appearance:none;border:0;margin:0;border-radius:0;flex:1;text-align:center;padding:8px 0;font-size:11px;color:#666;background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.nav-btn .nav-icon{font-size:20px;line-height:1.1}.nav-btn.active{color:var(--teal);font-weight:800;background:#f0fdfa}
+@media(max-width:650px){.app{padding:0 10px 18px}.top-grid{gap:8px}.card{padding:11px}.top-grid .card{min-height:166px}.card-title{font-size:11px}.big-row{padding:6px 4px;gap:5px}.big-row input{font-size:12px;padding:8px 4px}textarea{font-size:12px;min-height:112px}th:first-child{width:91px}th:last-child{width:37px}td{padding:7px 4px}td.time{font-size:10px}td.plan-cell input{font-size:13px;padding:8px 4px}td.status input{width:20px;height:20px}.drag-handle{font-size:18px;padding:4px}.review-grid{grid-template-columns:1fr 1fr}.reflection{grid-column:1/-1}.stats{grid-template-columns:1fr 1fr}.stat strong{font-size:20px}.schedule-head span{max-width:115px;text-align:right}}
+@media(max-width:360px){h1{font-size:23px}.datebox input{max-width:135px}.review-grid{grid-template-columns:1fr}.reflection{grid-column:auto}}
+
+/* Compact iPhone layout refinements */
+header{flex-direction:row;justify-content:space-between;align-items:center;gap:8px;text-align:left;padding:10px 12px;margin-bottom:10px}
+h1{font-size:20px;letter-spacing:.45px;white-space:nowrap}
+.datebox{gap:5px;flex:0 0 auto}
+.datebox input{width:126px;max-width:126px;padding:6px 5px;font-size:13px}
+.today-btn{padding:7px 8px;font-size:11px}
+.top-grid{gap:8px;margin-bottom:9px}
+.top-grid .card{min-height:0}
+.card{padding:10px}
+textarea{min-height:82px;padding:7px;font-size:13px}
+.big-list{gap:5px}.big-row{padding:5px 4px}.big-row input{padding:6px 4px;font-size:12px}
+.schedule{padding:0}
+table{table-layout:fixed;width:100%}
+th,td{padding-left:4px;padding-right:4px}
+th:first-child{width:82px}
+th:nth-child(2){width:auto}
+th:nth-child(3){width:31px;text-align:center;font-size:9px}
+th:last-child{width:27px}
+td.time{font-size:10px;letter-spacing:-.2px;padding-right:2px;white-space:nowrap}
+td.plan-cell{padding-left:2px;padding-right:3px}
+td.plan-cell input{width:100%;min-width:0;padding:7px 5px;font-size:13px}
+td.status{width:31px;text-align:center;padding:4px 1px}
+td.status input{width:15px;height:15px;margin:0;vertical-align:middle}
+td.move{width:27px;text-align:center;padding:2px 0}
+.drag-handle{font-size:17px;padding:3px 2px}
+.schedule-sub{padding:6px 9px;font-size:10px;line-height:1.25}
+.schedule-head{padding:10px 11px}.schedule-head strong{font-size:12px}.schedule-head span{font-size:10px}
+.schedule-actions{padding:7px 10px}.small-btn{min-height:34px;padding:6px 9px;font-size:11px}
+.daily-review{margin-top:8px}.review-grid{gap:7px}.review-title{margin-bottom:8px}
+.review-row{margin:5px 0}.reflection textarea{min-height:68px}
+.app{padding-bottom:8px}
+@media(max-width:380px){
+ h1{font-size:18px}.datebox input{width:116px;max-width:116px;font-size:12px}
+ .today-btn{font-size:10px;padding:7px 6px}
+ th:first-child{width:76px}th:nth-child(3){width:29px}th:last-child{width:25px}
+ td.time{font-size:9px}td.plan-cell input{font-size:12px;padding:7px 3px}
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <h1>DAY PLANNER</h1>
+  <div class="datebox"><input type="date" id="planDate" aria-label="Choose day"><button class="today-btn" id="todayBtn">Today</button></div>
+</header>
+
+<main id="todayPage" class="page active">
+  <section class="top-grid">
+    <div class="card">
+      <div class="card-title"><span class="pill coral">BRAIN DUMP</span></div>
+      <textarea id="brain" placeholder="Write down everything on your mind..."></textarea>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="pill orange">TODAY'S BIG 3</span></div>
+      <div class="big-list">
+        <div class="big-row"><span class="num">1</span><input id="big1" placeholder="Priority one"></div>
+        <div class="big-row"><span class="num">2</span><input id="big2" placeholder="Priority two"></div>
+        <div class="big-row"><span class="num">3</span><input id="big3" placeholder="Priority three"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card schedule">
+    <div class="schedule-head"><strong>TIME BLOCK SCHEDULE</strong><span>Drag ⠿ to move a task</span></div>
+    <div class="schedule-sub"><span>Tick the box when a task is complete.</span><span>Unchecked tasks roll over to tomorrow.</span></div>
+    <div class="table-wrap">
+      <table><thead><tr><th>TIME</th><th>PLAN</th><th>STATUS</th><th></th></tr></thead><tbody id="scheduleBody"></tbody></table>
+    </div>
+    <div class="schedule-actions"><button class="small-btn" id="addBlock">＋ Add time block</button><span class="save-note" id="saveNote">Auto-saved on this device</span></div>
+  </section>
+
+  <section class="card daily-review">
+    <h2 class="review-title">TODAY'S REVIEW</h2>
+    <div class="review-grid">
+      <div class="review-col"><h3>PLANNED TIME</h3><div id="plannedReview"></div></div>
+      <div class="review-col"><h3>ACTUAL TIME</h3><div id="actualReview"></div></div>
+      <div class="review-col reflection"><h3>TODAY'S REFLECTION</h3><textarea id="reflection" placeholder="What went well? What can improve tomorrow?"></textarea><div class="stars"><b>TODAY'S SCORE</b><button class="star" data-star="1">★</button><button class="star" data-star="2">★</button><button class="star" data-star="3">★</button><button class="star" data-star="4">★</button><button class="star" data-star="5">★</button></div></div>
+    </div>
+  </section>
+</main>
+
+<main id="monthPage" class="page">
+  <div class="month-header"><h2>MONTHLY REVIEW</h2><input type="month" id="monthPicker" aria-label="Choose month"></div>
+  <section class="stats">
+    <div class="stat"><strong id="daysCount">0</strong><span>Days planned</span></div>
+    <div class="stat"><strong id="tasksDone">0/0</strong><span>Tasks completed</span></div>
+    <div class="stat"><strong id="completionRate">0%</strong><span>Completion rate</span></div>
+    <div class="stat"><strong id="avgScore">—</strong><span>Average daily score</span></div>
+  </section>
+  <section class="card month-card"><h3>MONTHLY COMPLETION</h3><div class="progress-line"><span id="monthProgress"></span></div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:7px"><span>Completed tasks</span><span id="progressLabel">0%</span></div></section>
+  <section class="card month-card"><h3>DAILY ACTIVITY & REFLECTIONS</h3><div class="month-days" id="monthDays"></div></section>
+</main>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="todayTab"><span class="nav-icon">▦</span>DAY PLANNER</button>
+  <button class="nav-btn" id="monthTab"><span class="nav-icon">▤</span>MONTHLY REVIEW</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+const STORE='day_planner_app_v2';
+let state={}, activeDate='';
+const pad=n=>String(n).padStart(2,'0');
+function dateKey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function shiftDate(s,days){const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+days);return dateKey(d)}
+function storageKey(date){return STORE+'_'+date}
+function defaultBlocks(){
+ const arr=[];
+ for(let h=6;h<24;h++)arr.push({time:`${pad(h%12||12)}:00 ${h<12?'AM':'PM'} – ${pad((h+1)%12||12)}:00 ${(h+1)<12?'AM':'PM'}`,plan:'',done:false,carried:false});
+ return arr;
+}
+function fresh(){return {brain:'',big:['','',''],blocks:defaultBlocks(),planned:['','',''],actual:['','',''],reflection:'',score:0}}
+function readDay(date){try{return JSON.parse(localStorage.getItem(storageKey(date)))}catch(e){return null}}
+function writeDay(date,data){localStorage.setItem(storageKey(date),JSON.stringify(data))}
+function loadDay(date){
+ activeDate=date;
+ let found=readDay(date);
+ if(!found){
+  found=fresh();
+  const previous=readDay(shiftDate(date,-1));
+  if(previous&&previous.blocks){
+   previous.blocks.forEach((b,i)=>{
+    if(!b.done&&b.plan&&found.blocks[i]){
+     found.blocks[i].plan=b.plan;
+     found.blocks[i].carried=true;
+    }
+   });
+  }
+  writeDay(date,found);
+ }
+ state=found;
+ $('brain').value=state.brain||'';
+ ['big1','big2','big3'].forEach((id,i)=>$(id).value=(state.big||[])[i]||'');
+ $('reflection').value=state.reflection||'';
+ renderSchedule();renderDailyReview();setScore(state.score||0);
+ $('planDate').value=date;
+ $('saveNote').textContent='Auto-saved · '+date;
+}
+function save(){
+ state.brain=$('brain').value;
+ state.big=['big1','big2','big3'].map(id=>$(id).value);
+ state.reflection=$('reflection').value;
+ writeDay(activeDate,state);
+ $('saveNote').textContent='✓ Saved';
+}
+function renderSchedule(){
+ const body=$('scheduleBody');body.innerHTML='';
+ state.blocks.forEach((b,i)=>{
+  const tr=document.createElement('tr');tr.className='task-row'+(b.done?' done':'')+(b.carried?' carried':'');tr.dataset.index=i;
+  const time=document.createElement('td');time.className='time';time.textContent=b.time||'Set time';
+  const plan=document.createElement('td');plan.className='plan-cell';
+  const input=document.createElement('input');input.placeholder='Add a task...';input.value=b.plan||'';input.setAttribute('aria-label','Task for '+(b.time||'time block'));
+  input.addEventListener('input',()=>{b.plan=input.value;b.carried=false;save()});plan.appendChild(input);
+  const status=document.createElement('td');status.className='status';
+  const check=document.createElement('input');check.type='checkbox';check.checked=!!b.done;check.setAttribute('aria-label','Mark task complete');
+  check.addEventListener('change',()=>{b.done=check.checked;tr.classList.toggle('done',b.done);save()});status.appendChild(check);
+  const move=document.createElement('td');move.className='move';const handle=document.createElement('button');handle.className='drag-handle';handle.type='button';handle.textContent='⠿';handle.title='Drag task to another time';handle.setAttribute('aria-label','Drag to move task');
+  move.appendChild(handle);tr.append(time,plan,status,move);body.appendChild(tr);
+  enableTouchDrag(handle,tr);
+ });
+}
+function enableTouchDrag(handle,row){
+ let startY=0,dragging=false,target=null;
+ handle.addEventListener('pointerdown',e=>{
+  e.preventDefault();startY=e.clientY;dragging=true;row.classList.add('dragging');handle.setPointerCapture(e.pointerId);
+ });
+ handle.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const tr=el&&el.closest('tr.task-row');
+  document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
+  target=tr&&tr!==row?tr:null;if(target)target.classList.add('drop-target');
+ });
+ function finish(){
+  if(!dragging)return;dragging=false;row.classList.remove('dragging');
+  document.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
+  if(target){
+   const from=+row.dataset.index,to=+target.dataset.index;
+   if(from!==to){
+    const a=state.blocks[from],b=state.blocks[to];
+    // Keep the time slots fixed; move the task and its completion state.
+    ['plan','done','carried'].forEach(k=>{const value=a[k];a[k]=b[k];b[k]=value});
+    renderSchedule();save();
+   }
+  }
+  target=null;
+ }
+ handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
+}
+function renderDailyReview(){
+ const p=$('plannedReview'),a=$('actualReview');p.innerHTML='';a.innerHTML='';
+ for(let i=0;i<3;i++){
+  const add=(container,arr,placeholder)=>{
+   const row=document.createElement('div');row.className='review-row';
+   const label=document.createElement('span');label.textContent=state.big[i]||['Priority 1','Priority 2','Priority 3'][i];
+   const input=document.createElement('input');input.value=arr[i]||'';input.placeholder=placeholder;
+   input.addEventListener('input',()=>{arr[i]=input.value;save()});
+   row.append(label,input);container.appendChild(row);
+  };
+  add(p,state.planned||(state.planned=['','','']),'Planned');
+  add(a,state.actual||(state.actual=['','','']),'Actual');
+ }
+}
+function setScore(n){state.score=n;document.querySelectorAll('.star').forEach(s=>s.classList.toggle('active',+s.dataset.star<=n))}
+function showTab(which){
+ const today=which==='today';$('todayPage').classList.toggle('active',today);$('monthPage').classList.toggle('active',!today);
+ $('todayTab').classList.toggle('active',today);$('monthTab').classList.toggle('active',!today);
+ if(!today)renderMonth();
+}
+function renderMonth(){
+ const month=$('monthPicker').value;let days=[],done=0,total=0,scores=[];
+ const prefix=STORE+'_';
+ for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);if(!k||!k.startsWith(prefix))continue;
+  const date=k.slice(prefix.length);if(!date.startsWith(month))continue;
+  const data=readDay(date);if(!data)continue;
+  const tasks=(data.blocks||[]).filter(b=>b.plan&&b.plan.trim());
+  const completed=tasks.filter(b=>b.done).length;
+  total+=tasks.length;done+=completed;if(data.score)scores.push(data.score);
+  days.push({date,data,completed,total:tasks.length});
+ }
+ days.sort((a,b)=>b.date.localeCompare(a.date));
+ const rate=total?Math.round(done/total*100):0;
+ $('daysCount').textContent=days.length;$('tasksDone').textContent=done+'/'+total;$('completionRate').textContent=rate+'%';
+ $('avgScore').textContent=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/5':'—';
+ $('monthProgress').style.width=rate+'%';$('progressLabel').textContent=rate+'%';
+ const list=$('monthDays');list.innerHTML='';
+ if(!days.length){list.innerHTML='<div class="empty">No saved planner days for this month yet. Start planning to build your monthly review.</div>';return}
+ days.forEach(({date,data,completed,total})=>{
+  const item=document.createElement('div');item.className='day-item';
+  const top=document.createElement('div');top.className='day-top';
+  const d=new Date(date+'T12:00:00');const dateText=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  const left=document.createElement('span');left.textContent=dateText;
+  const right=document.createElement('small');right.textContent=completed+'/'+total+' tasks · '+(data.score?'★ '+data.score+'/5':'No score');
+  top.append(left,right);item.appendChild(top);
+  if(data.reflection){const ref=document.createElement('div');ref.className='day-reflection';ref.textContent=data.reflection;item.appendChild(ref)}
+  item.addEventListener('click',()=>{showTab('today');loadDay(date);window.scrollTo({top:0,behavior:'smooth'})});
+  list.appendChild(item);
+ });
+}
+$('planDate').value=dateKey(new Date());$('monthPicker').value=dateKey(new Date()).slice(0,7);
+$('planDate').addEventListener('change',()=>loadDay($('planDate').value));
+$('todayBtn').addEventListener('click',()=>loadDay(dateKey(new Date())));
+$('todayTab').addEventListener('click',()=>showTab('today'));
+$('monthTab').addEventListener('click',()=>showTab('month'));
+$('monthPicker').addEventListener('change',renderMonth);
+$('addBlock').addEventListener('click',()=>{
+ const last=state.blocks[state.blocks.length-1];state.blocks.push({time:'Custom time',plan:'',done:false,carried:false});renderSchedule();save();
+});
+['brain','big1','big2','big3','reflection'].forEach(id=>$(id).addEventListener('input',()=>{
+ if(id.startsWith('big')){state.big=['big1','big2','big3'].map(x=>$(x).value);renderDailyReview()}
+ save();
+}));
+document.querySelectorAll('.star').forEach(s=>s.addEventListener('click',()=>{setScore(+s.dataset.star);save()}));
+loadDay(dateKey(new Date()));
+</script>
+
+<script>
+(function(){
+  var ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  var standalone=window.navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches;
+  if(ios&&!standalone){
+    var tip=document.createElement('div');
+    tip.innerHTML='<strong>📱 Add to Home Screen</strong><br>In Safari, tap <b>Share</b> → <b>Add to Home Screen</b>.';
+    tip.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:10000;background:#fff;padding:12px 14px;border-radius:8px;box-shadow:0 3px 15px rgba(0,0,0,.18);font-size:14px;line-height:1.4;color:#333;';
+    document.body.appendChild(tip);setTimeout(function(){if(tip.parentNode)tip.remove()},10000);
+  }
+})();
+</script>
+
+<style id="pastel-refresh">
+:root{
+  --ink:#394653;
+  --muted:#7c8994;
+  --teal:#789b9a;
+  --teal-dark:#5f8584;
+  --line:#e8e5e1;
+  --paper:#fffdf9;
+  --page:#f7f4ef;
+}
+body{
+  background:linear-gradient(145deg,#f8f4ef 0%,#f1f5f2 52%,#f5f1f7 100%) !important;
+  color:var(--ink) !important;
+}
+.app{background:transparent !important}
+header{
+  background:linear-gradient(115deg,#e5efeb 0%,#e8edf5 55%,#f1e9f1 100%) !important;
+  border:1px solid #e4e8e4 !important;
+  box-shadow:0 5px 18px rgba(91,111,112,.07) !important;
+}
+header h1{color:#536f70 !important}
+header .date-wrap, header input[type="date"]{
+  background:#fffdf9 !important;
+  border-color:#dce5e1 !important;
+  color:#52666a !important;
+}
+.card,.panel,.section-card{
+  background:rgba(255,253,249,.94) !important;
+  border:1px solid #e9e5df !important;
+  box-shadow:0 4px 15px rgba(100,110,110,.055) !important;
+}
+.card h2,.panel h2,.section-title{color:#617d7c !important}
+textarea,input:not([type="checkbox"]):not([type="date"]),select{
+  background:#fffefa !important;
+  border-color:#e6e2dc !important;
+  color:#45535c !important;
+}
+button,.btn,.tab.active{
+  background:#dcebe6 !important;
+  color:#4f7471 !important;
+  border-color:#d3e3dc !important;
+}
+button.primary,.btn.primary{
+  background:#789b97 !important;
+  color:white !important;
+}
+.bottom-nav{
+  background:rgba(255,253,249,.96) !important;
+  border-top:1px solid #e9e5df !important;
+  box-shadow:0 -4px 18px rgba(91,111,112,.06) !important;
+}
+.bottom-nav .active{color:#648985 !important}
+table{
+  border-color:#e9e5df !important;
+  background:#fffefa !important;
+}
+thead th{
+  background:#edf3ef !important;
+  color:#687f7d !important;
+  border-color:#e5ebe6 !important;
+}
+tbody tr:nth-child(even){background:#fbf9f5 !important}
+tbody tr:nth-child(odd){background:#fffefa !important}
+td,th{border-color:#eeeae4 !important}
+td.time,td:first-child,th:first-child{
+  width:102px !important;
+  min-width:102px !important;
+  white-space:nowrap !important;
+  padding-left:10px !important;
+  padding-right:9px !important;
+  color:#6d7e83 !important;
+  font-variant-numeric:tabular-nums;
+}
+td.plan,th:nth-child(2){min-width:0 !important}
+td.status,th:nth-child(3){
+  width:31px !important;
+  min-width:31px !important;
+}
+td.status input[type="checkbox"]{
+  width:15px !important;height:15px !important;
+  accent-color:#789b97 !important;
+}
+@media(max-width:650px){
+  td.time,td:first-child,th:first-child{
+    width:96px !important;
+    min-width:96px !important;
+    padding-left:8px !important;
+    padding-right:7px !important;
+    font-size:12px !important;
+  }
+}
+@media(max-width:380px){
+  td.time,td:first-child,th:first-child{
+    width:91px !important;
+    min-width:91px !important;
+    font-size:11.5px !important;
+  }
+}
+</style>
+
+</body>
+</html>
