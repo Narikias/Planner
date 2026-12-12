@@ -74,6 +74,8 @@ td.move{width:27px;text-align:center;padding:2px 0}
 </header>
 
 <main id="todayPage" class="page active">
+  <div class="daynav" id="dayNav"><button type="button" data-off="-1"><b>Yesterday</b><small></small></button><button type="button" data-off="0"><b>Today</b><small></small></button><button type="button" data-off="1"><b>Tomorrow</b><small></small></button></div>
+  <section class="card" id="progCard"><div class="prog-top"><b id="progTxt"></b><button type="button" class="small-btn" id="nowBtn">⏱ Now</button></div><div class="prog-bar"><i id="progFill"></i></div><div class="prog-add"><input id="qaInput" placeholder="Quick add a task…" enterkeyhint="done"><button type="button" class="small-btn" id="qaBtn">＋ Add</button></div></section>
   <section class="top-grid">
     <div class="card">
       <div class="card-title"><span class="pill coral">BRAIN DUMP</span></div>
@@ -167,7 +169,13 @@ function carryOver(date,day){
   if(!sl){sl={time:pb.time,plan:'',done:false,carried:false};if(pb.custom)sl.custom=true;day.blocks.push(sl)}
   sl.plan=pb.plan;sl.carried=true;log.push(t);changed=true;
  });
- return changed;
+ let cleared=false;
+ day.blocks.forEach(b=>{
+  if(!b.carried||b.done||!(b.plan||'').trim())return;
+  const t=norm(b.plan),src=prev.blocks.find(x=>norm(x.plan)===t);
+  if(src&&src.done){b.plan='';b.carried=false;cleared=true;const li=log.indexOf(t);if(li>=0)log.splice(li,1)}
+ });
+ return changed||cleared;
 }
 function loadDay(date){
  activeDate=date;
@@ -470,7 +478,7 @@ input.time-in{width:100%;min-width:0;padding:6px 3px !important;font-size:11px;b
   if(ch)try{localStorage.setItem(NOTI,JSON.stringify(seen))}catch(e){}
  };
  let lastToday=dateKey(new Date());
- function tick(){const t=dateKey(new Date());if(t!==lastToday){const was=activeDate===lastToday;lastToday=t;if(was)loadDay(t)}dueCheck()}
+ function tick(){const t=dateKey(new Date());if(t!==lastToday){const was=activeDate===lastToday;lastToday=t;if(was)loadDay(t)}if(window.dayNav)dayNav();dueCheck()}
  function ui(extra){const on=!!cfg().on;$('remBtn').textContent=on?'🔕 Turn off reminders':'🔔 Turn on reminders';
   $('remNote').textContent=(on?'Reminders on. ':'')+(extra||'Alerts fire while the app is open or recently used; iOS pauses web apps in the background.')}
  $('leadSel').value=String(cfg().lead||0);ui();
@@ -569,6 +577,76 @@ td.plan-cell input{min-height:40px;font-size:14px !important;padding:8px !import
   try{const f=new File([txt],name,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(txt);$('upNote').textContent='Template copied. Paste into Notes/Excel and save as CSV.'}catch(e){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=name;a.click()}
  });
+})();
+</script>
+
+<style id="addons3">
+.top-grid .card{display:flex;flex-direction:column}
+#brain{flex:1;min-height:190px;height:100%}
+.top-grid .card .big-list{flex:1;grid-template-rows:repeat(3,1fr)}
+.daynav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.daynav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;border-radius:8px;border:1px solid #d3e3dc;font-size:12px;min-height:44px}
+.daynav small{font-size:10px;opacity:.8}
+.daynav button.on{background:#789b97 !important;color:#fff !important;border-color:#789b97 !important}
+</style>
+<script>
+(function(){
+ const orig=loadDay;
+ window.dayNav=function(){
+  if(!activeDate)return;const t=dateKey(new Date());
+  document.querySelectorAll('#dayNav button').forEach(b=>{const k=shiftDate(t,+b.dataset.off);
+   b.querySelector('small').textContent=new Date(k+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'});b.classList.toggle('on',k===activeDate)});
+  const off=Math.round((new Date(activeDate+'T12:00:00')-new Date(t+'T12:00:00'))/864e5);
+  const w=off===-1?"YESTERDAY'S":off===0?"TODAY'S":off===1?"TOMORROW'S":"THIS DAY'S";
+  const set=(q,x)=>{const e=document.querySelector(q);if(e)e.textContent=w+' '+x};
+  set('.pill.orange','BIG 3');set('.daily-review .review-title','REVIEW');set('.reflection h3','REFLECTION');set('.stars b','SCORE');
+ };
+ loadDay=function(d){orig(d);dayNav()};
+ document.querySelectorAll('#dayNav button').forEach(b=>b.addEventListener('click',()=>{loadDay(shiftDate(dateKey(new Date()),+b.dataset.off));window.scrollTo({top:0,behavior:'smooth'})}));
+ dayNav();
+})();
+</script>
+
+<style id="addons4">
+input:not([type=checkbox]):not([type=file]):not([type=date]):not([type=month]),textarea,select{font-size:16px !important}
+.review-row{grid-template-columns:minmax(0,1fr) 98px !important}
+.prog-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.prog-bar{height:8px;border-radius:6px;background:#e8ece9;overflow:hidden;margin:8px 0}
+.prog-bar i{display:block;height:100%;width:0;background:#7fb69a;transition:width .3s}
+.prog-add{display:flex;gap:8px}.prog-add input{flex:1;min-width:0;border:1px solid #e6e2dc;border-radius:8px;padding:9px}
+tbody tr.task-row.now{box-shadow:inset 4px 0 0 #6f9ec9}
+tbody tr.task-row.due.now{box-shadow:inset 4px 0 0 #e99a48}
+tbody tr.task-row.done td.plan-cell input{text-decoration:line-through;opacity:.6}
+</style>
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const mins=t=>{const r=[],re=/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/gi;let m;while((m=re.exec(t||''))){let h=+m[1]%12;if(/pm/i.test(m[3]))h+=12;r.push(h*60+(+m[2]||0))}return r};
+ const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+ function win(b){const m=mins(b.time);if(!m.length)return null;let e=m.length>1?m[1]:m[0]+60;if(e<=m[0])e+=1440;return[m[0],e]}
+ function upd(){
+  if(!state||!state.blocks)return;
+  const bl=state.blocks.filter(b=>(b.plan||'').trim()),dn=bl.filter(b=>b.done).length,car=bl.filter(b=>b.carried&&!b.done).length;
+  $('progTxt').textContent=bl.length?dn+'/'+bl.length+' done · '+(bl.length-dn)+' pending'+(car?' · '+car+' carried':''):'No tasks yet — add one below';
+  $('progFill').style.width=(bl.length?dn/bl.length*100:0)+'%';
+  const rows=$('scheduleBody').children,isT=activeDate===dateKey(new Date()),n=nowMin();
+  state.blocks.forEach((b,i)=>{const tr=rows[i];if(!tr)return;const w=win(b);tr.classList.toggle('now',!!(isT&&w&&n>=w[0]&&n<w[1]))});
+ }
+ const oS=save;save=function(){oS.apply(this,arguments);upd()};
+ const oR=renderSchedule;renderSchedule=function(){oR.apply(this,arguments);upd()};
+ function qa(){
+  const v=$('qaInput').value.trim();if(!v)return;
+  const isT=activeDate===dateKey(new Date()),n=nowMin();
+  const empty=state.blocks.filter(b=>!(b.plan||'').trim()&&win(b));
+  let b=isT?empty.find(x=>win(x)[1]>n):empty[0];
+  if(!b){b={time:'Custom time',custom:true,plan:'',done:false,carried:false};state.blocks.push(b)}
+  b.plan=v;b.carried=false;b.done=false;$('qaInput').value='';save();renderSchedule();
+  const tr=$('scheduleBody').children[state.blocks.indexOf(b)];if(tr)tr.scrollIntoView({behavior:'smooth',block:'center'});
+ }
+ $('qaBtn').addEventListener('click',qa);
+ $('qaInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qa()}});
+ $('nowBtn').addEventListener('click',()=>{const t=dateKey(new Date());if(activeDate!==t)loadDay(t);upd();const r=document.querySelector('#scheduleBody tr.now');if(r)r.scrollIntoView({behavior:'smooth',block:'center'})});
+ setInterval(upd,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)upd()});upd();
 })();
 </script>
 
